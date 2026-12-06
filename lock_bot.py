@@ -62,6 +62,17 @@ def in_lock_window(lock: time, unlock: time, now: time) -> bool:
     return now >= lock or now < unlock  # الفترة بتعدي نص الليل
 
 
+def is_locked_now(cfg, now: time) -> bool:
+    """مقفول لو الوقت جوه أي فترة من فترات القفل في config.json"""
+    windows = cfg.get("windows")
+    if not windows:  # دعم الشكل القديم (فترة واحدة)
+        windows = [{"lock": cfg["lock_time"], "unlock": cfg["unlock_time"]}]
+    return any(
+        in_lock_window(parse_hhmm(w["lock"]), parse_hhmm(w["unlock"]), now)
+        for w in windows
+    )
+
+
 def build_permissions(perms, cfg, locked_now):
     """بيحسب الصلاحيات المطلوبة:
     always_open  -> مفتوحة دايمًا
@@ -138,7 +149,7 @@ def main():
         cfg = json.load(f)
 
     now = datetime.now(ZoneInfo(cfg["timezone"])).time()
-    locked_now = in_lock_window(parse_hhmm(cfg["lock_time"]), parse_hhmm(cfg["unlock_time"]), now)
+    locked_now = is_locked_now(cfg, now)
     print(f"now={now:%H:%M} schedule says: {'LOCKED' if locked_now else 'OPEN'}")
 
     failed = False
